@@ -24,6 +24,7 @@
 - `doctor --fix`: repair what the health check can fix (trailing newlines, index inconsistency), with `--dry-run` preview; unfixable issues stay in the report.
 - `archive --category` (archive one category only) and `unarchive`: move archived entries back with original IDs and timestamps kept, validated whole before any write, with `--category` / `--dry-run`.
 - `export --format csv`: header row plus one row per entry (`entry_id,category,timestamp,text`), standard CSV quoting, for spreadsheets and analysis tools.
+- English template pack (`templates/en/`): guided English editions of the four category templates, the index, and a usage README, mirroring `templates/zh/`; the bare headers under `templates/` remain as minimal starters.
 
 ## Later
 - Optional summarization command that compresses older entries (kept out of the dependency-free core).

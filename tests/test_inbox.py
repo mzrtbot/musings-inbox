@@ -875,6 +875,57 @@ def test_zh_templates_carry_no_fictional_entries():
             f"{name} must not contain an entry line"
 
 
+def test_en_template_pack_is_complete():
+    en = REPO_ROOT / "templates" / "en"
+    expected = {"facts.md", "preferences.md", "experience.md", "materials.md",
+                "index.md", "README.md"}
+    assert {p.name for p in en.glob("*.md")} == expected
+    headers = {"facts.md": "# Facts", "preferences.md": "# Preferences",
+               "experience.md": "# Experience", "materials.md": "# Materials",
+               "index.md": "# Index"}
+    for name, header in headers.items():
+        text = _read_shipped(en / name)
+        assert text.startswith(header), f"{name} must start with {header}"
+    index_text = _read_shipped(en / "index.md")
+    assert "| ID | Time | Category | Summary |" in index_text
+    readme = _read_shipped(en / "README.md")
+    assert "docs/protocol.md" in readme
+    assert "templates/en/" in readme
+    assert "real clock" in readme
+    assert "fictional" in readme
+    for name in expected - {"README.md"}:
+        assert name in readme, f"README should list {name}"
+
+
+def test_en_templates_carry_no_entries():
+    # Templates ship guidance only; a "- [ID]" entry line must not appear.
+    import re as _re
+
+    en = REPO_ROOT / "templates" / "en"
+    for name in ("facts.md", "preferences.md", "experience.md", "materials.md"):
+        text = _read_shipped(en / name)
+        assert not _re.search(r"^-\s\[\d{8}-\d+\]", text, _re.M), \
+            f"{name} must not contain an entry line"
+
+
+def test_en_templates_are_drop_in_usable(tmp_path):
+    import shutil
+
+    en = REPO_ROOT / "templates" / "en"
+    root = tmp_path / "inbox"
+    root.mkdir()
+    for name in ("facts.md", "preferences.md", "experience.md",
+                 "materials.md", "index.md"):
+        shutil.copyfile(en / name, root / name)
+    box = Inbox(root)
+    assert box.verify()
+    entry = box.add("fact", "The workshop opens at nine. #routine", now=NOW)
+    assert entry.entry_id == "20261023-01"
+    assert box.verify()
+    assert [e.entry_id for e in box.list_entries()] == ["20261023-01"]
+    assert box.search("workshop")[0].startswith("facts.md:")
+
+
 def test_protocol_doc_covers_the_protocol():
     doc = _read_shipped(REPO_ROOT / "docs" / "protocol.md")
     for phrase in [

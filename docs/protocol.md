@@ -156,6 +156,7 @@ to summarize a date range, and always reports per-month counts
 `--editor` (`$VISUAL` / `$EDITOR`, default `vi`), or `--file` — and the
 batch sources read one entry per blank-line-separated paragraph (`#` lines
 are comments, wrapped lines fold to spaces); an empty batch writes nothing.
-`templates/` (English) and `templates/zh/` (Chinese) hold drop-in starter
-files. Agents may call the CLI or follow this protocol directly with their own
+`templates/en/` (English) and `templates/zh/` (Chinese) hold guided
+drop-in starter files (the bare headers directly under `templates/` remain
+as minimal starters). Agents may call the CLI or follow this protocol directly with their own
 file tools.

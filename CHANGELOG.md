@@ -5,6 +5,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/), versions follow 
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-11-30
+
+### Added
+- English template pack `templates/en/`: guided English editions of the four category templates, the index, and a `README.md` usage guide — same filenames and entry/index formats as `templates/zh/`, with English headers and guidance comments covering real-clock timestamps, the trailing-newline/read-back discipline, index sync, and `#tags`. The bare headers directly under `templates/` remain as minimal starters. Template tests now cover both language packs, including a drop-in check that files copied from `templates/en/` verify and accept a new entry.
+
 ## [0.3.5] - 2026-11-28
 
 ### Added
