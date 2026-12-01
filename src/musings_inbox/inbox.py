@@ -527,19 +527,19 @@ class Inbox:
         category files plus the index). The resolved path must stay
         inside the resolved inbox root and must not be a symlink — so a
         swapped-in link can never redirect a write outside the inbox.
-        Violations raise ``ValueError`` (bad name) or ``IOError``
+        Violations raise ``ValueError`` (bad name) or ``OSError``
         (escape attempt / symlink).
         """
         if name not in KNOWN_FILES:
             raise ValueError(f"unexpected inbox filename: {name!r} (known: {sorted(KNOWN_FILES)})")
         p = self.root / name
         if p.is_symlink():
-            raise IOError(f"refusing to follow symlink: {p}")
+            raise OSError(f"refusing to follow symlink: {p}")
         resolved = p.resolve()
         try:
             resolved.relative_to(self._root_abs)
         except ValueError:
-            raise IOError(f"inbox file escapes the inbox root: {p}") from None
+            raise OSError(f"inbox file escapes the inbox root: {p}") from None
         return p
 
     def init(self) -> None:
@@ -575,7 +575,7 @@ class Inbox:
         # read-back verification: the new entry must be its own line
         lines = target.read_text(encoding="utf-8").splitlines()
         if not lines or lines[-1] != line.rstrip("\n"):
-            raise IOError("read-back failed: appended entry is not a standalone last line")
+            raise OSError("read-back failed: appended entry is not a standalone last line")
         index = self._file(INDEX_NAME)
         _ensure_trailing_newline(index)
         summary = text[:60].replace("|", "/")
@@ -897,12 +897,12 @@ class Inbox:
         name = f"{category}-{month}.md"
         p = self.root / ARCHIVE_DIR / name
         if p.is_symlink():
-            raise IOError(f"refusing to follow symlink: {p}")
+            raise OSError(f"refusing to follow symlink: {p}")
         resolved = p.resolve()
         try:
             resolved.relative_to(self._root_abs)
         except ValueError:
-            raise IOError(f"archive file escapes the inbox root: {p}") from None
+            raise OSError(f"archive file escapes the inbox root: {p}") from None
         return p
 
     def archive(
@@ -982,7 +982,7 @@ class Inbox:
                 if f"- [{e.entry_id}] {e.timestamp} — {e.text}" not in text
             ]
             if missing:
-                raise IOError(
+                raise OSError(
                     f"read-back failed: entries {missing} missing from "
                     f"archive file {files[f'{cat}-{month}.md']}"
                 )
@@ -1001,7 +1001,7 @@ class Inbox:
         """
         archive_dir = self.root / ARCHIVE_DIR
         if archive_dir.is_symlink():
-            raise IOError(f"refusing to follow symlink: {archive_dir}")
+            raise OSError(f"refusing to follow symlink: {archive_dir}")
         if not archive_dir.is_dir():
             return []
         found: list[tuple[str, str, Path]] = []
@@ -1139,7 +1139,7 @@ class Inbox:
         live = {e.entry_id for e in self.list_entries()}
         missing = [e.entry_id for e in restored if e.entry_id not in live]
         if missing:
-            raise IOError(f"read-back failed: entries {missing} not live after unarchive")
+            raise OSError(f"read-back failed: entries {missing} not live after unarchive")
         for p in files.values():
             if not p.exists():
                 continue
@@ -1149,7 +1149,7 @@ class Inbox:
                 if f"- [{e.entry_id}] {e.timestamp} — {e.text}" in text
             ]
             if remaining:
-                raise IOError(
+                raise OSError(
                     f"read-back failed: entries {remaining} still in archive file {p}"
                 )
         return UnarchiveResult(restored=restored, files=files, dry_run=False)
@@ -1251,7 +1251,7 @@ class Inbox:
                 if filename != INDEX_NAME:
                     found_ids |= set(re.findall(r"\d{8}-\d+", p.read_text(encoding="utf-8")))
         if indexed_ids != found_ids:
-            raise IOError(f"index/content mismatch: indexed={sorted(indexed_ids)} found={sorted(found_ids)}")
+            raise OSError(f"index/content mismatch: indexed={sorted(indexed_ids)} found={sorted(found_ids)}")
         return result
 
     def doctor(self) -> DoctorReport:
@@ -1280,7 +1280,7 @@ class Inbox:
         for filename in list(CATEGORIES.values()) + [INDEX_NAME]:
             try:
                 p = self._file(filename)
-            except (ValueError, IOError) as exc:
+            except (OSError, ValueError) as exc:
                 issues.append(DoctorIssue("error", "file access", str(exc)))
                 all_present = False
                 continue
@@ -1451,7 +1451,7 @@ class Inbox:
         for filename in list(CATEGORIES.values()) + [INDEX_NAME]:
             try:
                 p = self._file(filename)
-            except (ValueError, IOError):
+            except (OSError, ValueError):
                 continue
             if not p.exists():
                 continue
@@ -1465,7 +1465,7 @@ class Inbox:
         for filename in list(CATEGORIES.values()) + [INDEX_NAME]:
             try:
                 p = self._file(filename)
-            except (ValueError, IOError):
+            except (OSError, ValueError):
                 present = False
                 break
             if not p.exists():
@@ -1955,7 +1955,7 @@ def main(argv: list[str] | None = None) -> int:
             for name, digest in inbox.verify().items():
                 print(f"{name} {digest}")
             print("OK: index and content agree")
-    except (ValueError, IOError) as exc:
+    except (OSError, ValueError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     return 0

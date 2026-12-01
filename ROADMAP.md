@@ -1,7 +1,7 @@
 # Roadmap
 
 ## Now (0.3.x)
-- CI on every push (pytest, 3 Python versions) and a demo smoke test.
+- CI on every push (pytest on Python 3.10–3.13, a ruff lint job, and a demo smoke test).
 - `list` and `stats` commands for reading an inbox back without grep.
 - `export` to a single Markdown file or JSON for backup and migration.
 - Security hardening of file paths: traversal/symlink guards and a strict filename whitelist for category files.
@@ -25,6 +25,7 @@
 - `archive --category` (archive one category only) and `unarchive`: move archived entries back with original IDs and timestamps kept, validated whole before any write, with `--category` / `--dry-run`.
 - `export --format csv`: header row plus one row per entry (`entry_id,category,timestamp,text`), standard CSV quoting, for spreadsheets and analysis tools.
 - English template pack (`templates/en/`): guided English editions of the four category templates, the index, and a usage README, mirroring `templates/zh/`; the bare headers under `templates/` remain as minimal starters.
+- CI hardening: Python 3.13 in the test matrix and a ruff lint job (`ruff check src tests examples`) with the rule set declared in `pyproject.toml`.
 
 ## Later
 - Optional summarization command that compresses older entries (kept out of the dependency-free core).

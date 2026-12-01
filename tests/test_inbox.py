@@ -43,7 +43,7 @@ def test_verify_detects_index_mismatch(tmp_path):
     (box.root / "facts.md").write_text("# Facts\n- [20260101-99] forged\n", encoding="utf-8")
     try:
         box.verify()
-    except IOError:
+    except OSError:
         return
     raise AssertionError("verify() should have raised on mismatch")
 
@@ -105,7 +105,7 @@ def test_list_pagination_limit_and_offset(tmp_path):
     box = Inbox(tmp_path / "inbox")
     for i, text in enumerate(["First.", "Second.", "Third.", "Fourth.", "Fifth."]):
         box.add("fact", text, now=datetime(2026, 10, 23, 9, i))
-    all_ids = ["20261023-0%d" % n for n in range(1, 6)]
+    all_ids = [f"20261023-0{n}" for n in range(1, 6)]
     assert [e.entry_id for e in box.list_entries()] == all_ids
     assert [e.entry_id for e in box.list_entries(limit=2)] == all_ids[:2]
     assert [e.entry_id for e in box.list_entries(offset=3)] == all_ids[3:]
@@ -569,13 +569,13 @@ def test_symlinked_entry_file_is_refused(tmp_path):
     facts.symlink_to(outside)
     try:
         box.add("fact", "Should never land outside.", now=NOW)
-    except IOError:
+    except OSError:
         pass
     else:
         raise AssertionError("add() should refuse a symlinked facts.md")
     try:
         box.verify()
-    except IOError:
+    except OSError:
         return
     raise AssertionError("verify() should refuse a symlinked facts.md")
 
@@ -1046,7 +1046,7 @@ def test_sample_inbox_coverage():
     assert [e.entry_id for e in box.list_entries(tag="灵感")] == ["20261024-03"]
     assert box.search("workshop", tag="routine")
     # entry IDs ascend within each day in chronological order
-    for a, b in zip(entries, entries[1:]):
+    for a, b in zip(entries, entries[1:], strict=False):
         assert (a.timestamp, a.entry_id) <= (b.timestamp, b.entry_id)
     assert entries[0].entry_id == "20261020-01"
     assert entries[-1].entry_id == "20261024-03"
@@ -1806,7 +1806,7 @@ def test_restore_rejects_symlinked_backup_file(tmp_path):
 def test_backup_restore_cli(tmp_path, capsys):
     from musings_inbox.inbox import main
 
-    src = _seeded_inbox(tmp_path, name="inbox")
+    _seeded_inbox(tmp_path, name="inbox")
     root = str(tmp_path / "inbox")
     backups = str(tmp_path / "backups")
     assert main(["--root", root, "backup", "--output", backups]) == 0
@@ -2582,3 +2582,28 @@ def test_unarchive_cli_dry_run(tmp_path, capsys):
     assert "unarchived: 1" in out
     assert len(Inbox(tmp_path / "inbox").list_entries()) == 2
     assert (tmp_path / "inbox" / "archive" / "fact-2026-10.md").exists()
+
+
+def test_ci_matrix_covers_python_313_and_ruff():
+    """CI hygiene: the workflow tests Python 3.10-3.13 and runs ruff."""
+    workflow = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    for version in ("3.10", "3.11", "3.12", "3.13"):
+        assert f'"{version}"' in workflow, f"CI matrix is missing Python {version}"
+    assert "ruff check src tests examples" in workflow, "CI has no ruff lint step"
+
+
+def test_ruff_rules_are_declared_in_pyproject():
+    """CI hygiene: the ruff rule set is explicit, not left to ruff defaults."""
+    pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert "[tool.ruff]" in pyproject, "pyproject.toml has no [tool.ruff] section"
+    assert 'target-version = "py310"' in pyproject, "ruff target-version must match requires-python"
+    assert "[tool.ruff.lint]" in pyproject, "pyproject.toml has no [tool.ruff.lint] section"
+    for rule in ('"E"', '"F"', '"W"', '"I"', '"UP"', '"B"'):
+        assert rule in pyproject, f"ruff select is missing {rule}"
+
+
+def test_dev_dependencies_cover_ci_tools():
+    """CI hygiene: pytest and ruff are installable via the dev extra."""
+    pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert "[project.optional-dependencies]" in pyproject
+    assert 'dev = ["pytest", "ruff"]' in pyproject

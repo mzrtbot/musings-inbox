@@ -5,6 +5,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/), versions follow 
 
 ## [Unreleased]
 
+## [0.3.7] - 2026-12-01
+
+### Changed
+- CI now tests Python 3.13 alongside 3.10–3.12, and a dedicated lint job runs `ruff check src tests examples` on every push and pull request. The ruff rule set is declared explicitly in `pyproject.toml` (`E`, `F`, `W`, `I`, `UP`, `B`; target Python 3.10, line length 120) so lint results do not drift with ruff's defaults, and `pytest` / `ruff` are available as the `dev` optional dependencies. Existing code was brought in line with the declared rules: `IOError` aliases became `OSError` (the same class in Python 3), a percent-format became an f-string, a pairwise `zip()` gained `strict=False`, and an unused test variable was dropped — no behavior change.
+
 ## [0.3.6] - 2026-11-30
 
 ### Added
