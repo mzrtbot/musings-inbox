@@ -26,6 +26,7 @@
 - `export --format csv`: header row plus one row per entry (`entry_id,category,timestamp,text`), standard CSV quoting, for spreadsheets and analysis tools.
 - English template pack (`templates/en/`): guided English editions of the four category templates, the index, and a usage README, mirroring `templates/zh/`; the bare headers under `templates/` remain as minimal starters.
 - CI hardening: Python 3.13 in the test matrix and a ruff lint job (`ruff check src tests examples`) with the rule set declared in `pyproject.toml`.
+- Performance benchmark at 10,000-entry scale (`benchmarks/benchmark.py`) with methodology and reference numbers in `docs/performance.md`.
 
 ## Later
 - Optional summarization command that compresses older entries (kept out of the dependency-free core).

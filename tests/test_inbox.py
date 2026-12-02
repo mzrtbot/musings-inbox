@@ -2607,3 +2607,83 @@ def test_dev_dependencies_cover_ci_tools():
     pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert "[project.optional-dependencies]" in pyproject
     assert 'dev = ["pytest", "ruff"]' in pyproject
+
+
+def _load_benchmark():
+    """Load benchmarks/benchmark.py as a module (it is a script, not a package)."""
+    import importlib.util
+
+    path = REPO_ROOT / "benchmarks" / "benchmark.py"
+    spec = importlib.util.spec_from_file_location("musings_benchmark", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_benchmark_corpus_is_deterministic_and_fictional():
+    bench = _load_benchmark()
+    first = bench.generate_corpus(40)
+    assert first == bench.generate_corpus(40), "same count must give the same corpus"
+    assert [when for _cat, when, _text in first] == sorted(
+        when for _cat, when, _text in first
+    ), "corpus timestamps must be chronological"
+    counts = {}
+    for category, _when, text in first:
+        counts[category] = counts.get(category, 0) + 1
+        assert text.startswith("Benchmark entry"), "corpus entries must be marked fictional"
+        assert "#" in text, "every corpus entry carries a #tag for tag-filter timing"
+    assert counts == {cat: 10 for cat in ("fact", "preference", "experience", "material")}
+
+
+def test_benchmark_small_run_reports_every_operation():
+    bench = _load_benchmark()
+    report = bench.run_benchmark(entries=240, repeats=1)
+    assert report["entries"] == 240
+    expected = {
+        "list_all", "list_category", "list_tag", "list_page",
+        "search_plain", "search_regex", "search_filtered", "stats",
+        "export_markdown", "export_json", "export_csv", "export_html",
+        "verify", "doctor", "add_single",
+    }
+    assert set(report["operations"]) == expected
+    ops = report["operations"]
+    # Result counts prove each timed operation did the real work;
+    # timings themselves are machine-dependent and never asserted.
+    assert ops["list_all"]["result"] == 240
+    assert ops["stats"]["result"] == 240
+    assert ops["list_category"]["result"] == 60
+    assert ops["list_page"]["result"] == 50
+    assert ops["search_plain"]["result"] > 0
+    assert ops["search_filtered"]["result"] > 0
+    assert ops["doctor"]["result"] == 1, "benchmark inbox must be healthy"
+    assert ops["add_single"]["result"] == bench.ADD_SAMPLES
+    for data in ops.values():
+        assert data["median_ms"] >= 0 and data["min_ms"] >= 0
+    assert set(report["file_sizes"]) == {
+        "facts.md", "preferences.md", "experience.md", "materials.md", "index.md",
+    }
+    assert all(size > 0 for size in report["file_sizes"].values())
+
+
+def test_benchmark_builds_valid_10000_entry_inbox(tmp_path):
+    bench = _load_benchmark()
+    box = bench.build_inbox(tmp_path / "inbox", bench.generate_corpus(10000))
+    assert box.verify(), "10,000-entry benchmark inbox must verify"
+    stats = box.stats()
+    assert stats.total == 10000
+    assert stats.by_category == {
+        "fact": 2500, "preference": 2500, "experience": 2500, "material": 2500,
+    }
+    assert len(box.list_entries(tag="routine")) == 2000
+    assert box.doctor().ok
+
+
+def test_performance_doc_documents_method_and_reproduction():
+    doc = (REPO_ROOT / "docs" / "performance.md").read_text(encoding="utf-8")
+    assert "10,000" in doc, "performance doc must state the benchmark scale"
+    assert "benchmarks/benchmark.py" in doc, "performance doc must show how to reproduce"
+    assert "Methodology" in doc
+    for operation in ("list_all", "search_plain", "stats", "doctor", "add_single"):
+        assert operation in doc, f"performance doc is missing {operation}"
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "docs/performance.md" in readme, "README must point at the performance doc"

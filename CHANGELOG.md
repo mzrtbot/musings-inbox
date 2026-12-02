@@ -5,6 +5,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/), versions follow 
 
 ## [Unreleased]
 
+## [0.3.8] - 2026-12-03
+
+### Added
+- Performance benchmark (`benchmarks/benchmark.py`) and `docs/performance.md`: a deterministic, fully fictional corpus generator builds an inbox of any size (default 10,000 entries spanning about two years), proves it valid with `verify()` / `doctor()`, then times the core operations — list (all / category / tag / page), search (plain / regex / filtered), stats, all four exports, verify, doctor, and single-entry `add` against the full inbox — reporting median/min milliseconds over repeated runs plus a result count per operation, with an optional JSON report. The performance document records the methodology, reproduction commands, reference results at 10,000 entries (every operation under ~110 ms; `add` about 3.8 ms), a 1,000 / 10,000 / 50,000 scaling table, and practical guidance (category filters are the cheapest lever, pagination saves output rather than scanning, archiving keeps live files small). Standard library only, like the core; the benchmark runs in a temporary directory and never touches a real inbox.
+
 ## [0.3.7] - 2026-12-01
 
 ### Changed
