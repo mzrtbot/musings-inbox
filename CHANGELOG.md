@@ -5,6 +5,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/), versions follow 
 
 ## [Unreleased]
 
+## [0.3.9] - 2026-12-04
+
+### Added
+- Multiple inbox profiles: name several inboxes in the config file as `[profiles.<name>]` tables (each may set `root` and/or `default_category`) and switch between them with the global `--profile <name>` flag, so one config serves a work inbox, a personal inbox, and any other without repeating `--root`. `default_profile` in the config selects the profile used when `--profile` is not given. Precedence is CLI flag (`--root` / `--type`), then the selected profile, then the top-level config values, then the built-in defaults; a key a profile does not set inherits the top-level value, and a config with no profiles behaves exactly as before. Profile names are plain identifiers (letters, digits, `-`, `_`); an unknown or invalid profile, a `default_profile` naming no defined profile, unknown keys inside a profile, an empty profile, and bad per-profile values all fail with the problem named instead of silently filing into the wrong inbox. The dependency-free fallback TOML parser reads `[profiles.<name>]` tables too (and rejects a repeated profile table), so profiles work on Python 3.10 with no third-party package. Library function `resolve_profile()` returns the effective settings for a selection.
+
 ## [0.3.8] - 2026-12-03
 
 ### Added

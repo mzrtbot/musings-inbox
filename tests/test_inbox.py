@@ -1979,6 +1979,215 @@ def test_config_fallback_parser_accepts_flat_keys_and_rejects_tables():
         raise AssertionError("fallback parser should reject a [table] header")
 
 
+def _write_profile_config(tmp_path: Path) -> dict[str, Path]:
+    """Write a config with a top-level inbox plus work/personal profiles."""
+    roots = {
+        "top": tmp_path / "top-inbox",
+        "work": tmp_path / "work-inbox",
+        "personal": tmp_path / "personal-inbox",
+    }
+    _write_config(
+        tmp_path,
+        f'root = "{roots["top"]}"\n'
+        'default_category = "fact"\n'
+        "\n"
+        "[profiles.work]\n"
+        f'root = "{roots["work"]}"\n'
+        'default_category = "experience"\n'
+        "\n"
+        "[profiles.personal]\n"
+        f'root = "{roots["personal"]}"\n',
+    )
+    return roots
+
+
+def test_profile_switches_root_and_category(tmp_path, monkeypatch, capsys):
+    from musings_inbox.inbox import main
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.chdir(tmp_path)
+    roots = _write_profile_config(tmp_path)
+    assert main(["--profile", "work", "add", "--text", "Shipped the demo."]) == 0
+    assert "[experience] Shipped the demo." in capsys.readouterr().out
+    assert [e.text for e in Inbox(roots["work"]).list_entries()] == ["Shipped the demo."]
+    # The top-level inbox was never touched.
+    assert not roots["top"].exists()
+    # personal sets no default_category, so it inherits the top-level one.
+    assert main(["--profile", "personal", "add", "--text", "Train leaves at eight."]) == 0
+    assert "[fact] Train leaves at eight." in capsys.readouterr().out
+    # Reading through a profile sees only that profile's inbox.
+    assert main(["--profile", "work", "list"]) == 0
+    out = capsys.readouterr().out
+    assert "Shipped the demo." in out and "Train leaves" not in out
+    # Without --profile the top-level settings still apply, as before.
+    assert main(["add", "--text", "Top-level entry."]) == 0
+    capsys.readouterr()
+    assert [e.text for e in Inbox(roots["top"]).list_entries()] == ["Top-level entry."]
+
+
+def test_profile_default_profile_and_cli_precedence(tmp_path, monkeypatch, capsys):
+    from musings_inbox.inbox import main
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.chdir(tmp_path)
+    roots = _write_profile_config(tmp_path)
+    cfg = tmp_path / ".config" / "musings-inbox" / "config.toml"
+    cfg.write_text(
+        cfg.read_text(encoding="utf-8").replace(
+            'default_category = "fact"\n',
+            'default_category = "fact"\ndefault_profile = "work"\n',
+            1,
+        ),
+        encoding="utf-8",
+    )
+    # default_profile applies when --profile is not given.
+    assert main(["add", "--text", "Filed by default profile."]) == 0
+    assert "[experience] Filed by default profile." in capsys.readouterr().out
+    assert [e.text for e in Inbox(roots["work"]).list_entries()] == [
+        "Filed by default profile."
+    ]
+    # --profile beats default_profile.
+    assert main(["--profile", "personal", "add", "--type", "material",
+                 "--text", "A quote to reuse."]) == 0
+    capsys.readouterr()
+    assert Inbox(roots["personal"]).list_entries()[0].category == "material"
+    # --root beats the profile root, but the profile category still applies.
+    other = tmp_path / "cli-inbox"
+    assert main(["--root", str(other), "--profile", "work", "add",
+                 "--text", "Root from the CLI."]) == 0
+    assert "[experience] Root from the CLI." in capsys.readouterr().out
+    assert [e.text for e in Inbox(other).list_entries()] == ["Root from the CLI."]
+
+
+def test_profile_unknown_or_invalid_name_fails_without_writing(tmp_path, monkeypatch, capsys):
+    from musings_inbox.inbox import main
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.chdir(tmp_path)
+    roots = _write_profile_config(tmp_path)
+    assert main(["--profile", "nope", "init"]) == 1
+    err = capsys.readouterr().err
+    assert "unknown profile" in err and "personal" in err and "work" in err
+    assert main(["--profile", "../evil", "init"]) == 1
+    assert "invalid profile name" in capsys.readouterr().err
+    assert not any(root.exists() for root in roots.values())
+
+
+def test_profile_without_any_config_fails(tmp_path, monkeypatch, capsys):
+    from musings_inbox.inbox import main
+
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.chdir(tmp_path)
+    assert main(["--profile", "work", "init"]) == 1
+    assert "no profiles defined" in capsys.readouterr().err
+    assert not (tmp_path / "inbox").exists()
+
+
+def test_profile_config_validation(tmp_path):
+    from musings_inbox.inbox import load_config
+
+    cases = [
+        ('[profiles.work]\nrot = "/tmp/x"\n', "unknown keys"),
+        ('[profiles.work]\ndefault_category = "diary"\n', "default_category"),
+        ('[profiles.work]\nroot = ""\n', "'root' must be a non-empty string"),
+        ("[profiles.work]\n", "must set 'root' and/or 'default_category'"),
+        ('profiles = "work"\n', "'profiles' must be a table"),
+        ('profiles = { work = "/tmp/x" }\n', "must be a [profiles.<name>] table"),
+        ('[profiles."bad name"]\nroot = "/tmp/x"\n', "invalid profile name"),
+        ('default_profile = "ghost"\n', "'default_profile' names unknown profile"),
+        ('default_profile = "bad name"\n', "invalid profile name"),
+    ]
+    for text, fragment in cases:
+        cfg = tmp_path / "bad.toml"
+        cfg.write_text(text, encoding="utf-8")
+        try:
+            load_config(cfg)
+        except ValueError as exc:
+            assert fragment in str(exc), f"{text!r} raised {exc}, expected {fragment!r}"
+        else:
+            raise AssertionError(f"config {text!r} should have raised ValueError")
+
+
+def test_profile_load_and_resolve(tmp_path):
+    from musings_inbox.inbox import load_config, resolve_profile
+
+    cfg = tmp_path / "profiles.toml"
+    cfg.write_text(
+        'root = "/tmp/top-inbox"\n'
+        'default_category = "fact"\n'
+        'default_profile = "work"\n'
+        "\n"
+        "[profiles.work]\n"
+        'root = "/tmp/work-inbox"\n'
+        "\n"
+        "[profiles.notes]\n"
+        'default_category = "material"\n',
+        encoding="utf-8",
+    )
+    config = load_config(cfg)
+    assert config["profiles"] == {
+        "work": {"root": "/tmp/work-inbox"},
+        "notes": {"default_category": "material"},
+    }
+    # default_profile is selected; the unset category inherits the top level.
+    assert resolve_profile(config) == {
+        "profile": "work",
+        "root": "/tmp/work-inbox",
+        "default_category": "fact",
+    }
+    # An explicit profile overrides only the keys it sets.
+    assert resolve_profile(config, "notes") == {
+        "profile": "notes",
+        "root": "/tmp/top-inbox",
+        "default_category": "material",
+    }
+    # No profile anywhere: the plain top-level settings, as before.
+    assert resolve_profile({"root": "/tmp/top-inbox"}) == {
+        "profile": None,
+        "root": "/tmp/top-inbox",
+    }
+    try:
+        resolve_profile(config, "ghost")
+    except ValueError as exc:
+        assert "unknown profile" in str(exc) and "notes" in str(exc)
+    else:
+        raise AssertionError("resolve_profile should reject an unknown profile")
+
+
+def test_profile_fallback_parser_reads_profile_tables():
+    from musings_inbox.inbox import _parse_config_fallback
+
+    parsed = _parse_config_fallback(
+        'root = "/tmp/top-inbox"\n'
+        'default_profile = "work"\n'
+        "\n"
+        "[profiles.work]\n"
+        'root = "/tmp/work-inbox"  # trailing comment\n'
+        "default_category = 'experience'\n"
+        "\n"
+        "[profiles.personal]\n"
+        'root = "/tmp/personal-inbox"\n'
+    )
+    assert parsed == {
+        "root": "/tmp/top-inbox",
+        "default_profile": "work",
+        "profiles": {
+            "work": {"root": "/tmp/work-inbox", "default_category": "experience"},
+            "personal": {"root": "/tmp/personal-inbox"},
+        },
+    }
+    try:
+        _parse_config_fallback("[profiles.work]\n[profiles.work]\n")
+    except ValueError as exc:
+        assert "duplicate profile table" in str(exc)
+    else:
+        raise AssertionError("fallback parser should reject a repeated profile table")
+
+
 def test_parse_batch_text_splits_paragraphs_and_ignores_comments():
     from musings_inbox.inbox import parse_batch_text
 

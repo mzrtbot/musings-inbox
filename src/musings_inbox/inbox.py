@@ -387,7 +387,29 @@ CONFIG_FILE_NAME = "config.toml"
 # The only keys a config file may hold. Anything else is rejected, so a
 # typo (e.g. "defualt_category") fails loudly instead of being silently
 # ignored and leaving the user wondering why the default never applied.
-CONFIG_KEYS = ("root", "default_category")
+# "root" / "default_category" are the top-level defaults; "profiles"
+# holds named [profiles.<name>] tables (one per inbox), and
+# "default_profile" names the profile used when --profile is not given.
+CONFIG_KEYS = ("root", "default_category", "default_profile", "profiles")
+# The only keys a [profiles.<name>] table may hold: a profile is a named
+# bundle of the same two defaults the top level carries, so switching
+# inboxes is switching which bundle supplies the root and category.
+PROFILE_KEYS = ("root", "default_category")
+# Profile names are plain identifiers, never paths: letters, digits,
+# "-" and "_", starting with a letter or digit. Anything else (dots,
+# slashes, spaces) is rejected, so a profile name can never be mistaken
+# for a filesystem path or smuggle one in.
+_PROFILE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
+
+
+def _validate_profile_name(name: object) -> str:
+    """Return ``name`` if it is a valid profile name, else raise ValueError."""
+    if not isinstance(name, str) or not _PROFILE_NAME_RE.match(name):
+        raise ValueError(
+            f"invalid profile name: {name!r} "
+            "(use letters, digits, '-' and '_', starting with a letter or digit)"
+        )
+    return name
 
 
 def default_config_path() -> Path:
@@ -409,13 +431,43 @@ def _parse_config_fallback(raw: str) -> dict:
     with no third-party package installed.
 
     Accepts only flat ``key = "value"`` lines (single or double quotes),
-    blank lines, and ``#`` comments. Tables, arrays, and multi-line
-    strings are rejected with a clear error instead of being half-parsed.
+    blank lines, and ``#`` comments, at the top level and under
+    ``[profiles.<name>]`` table headers. Any other table, arrays, and
+    multi-line strings are rejected with a clear error instead of being
+    half-parsed, and a repeated ``[profiles.<name>]`` header is an error
+    rather than a silent merge.
     """
     data: dict = {}
+    current: dict = data
+    seen_profiles: set[str] = set()
     for lineno, ln in enumerate(raw.splitlines(), start=1):
         stripped = ln.strip()
         if not stripped or stripped.startswith("#"):
+            continue
+        if stripped.startswith("["):
+            header = re.fullmatch(
+                r"\[profiles\.([A-Za-z0-9][A-Za-z0-9_-]*)\]\s*(#.*)?$", stripped
+            )
+            if header is None:
+                raise ValueError(
+                    f"config line {lineno}: cannot parse {ln!r} "
+                    "(the fallback parser only accepts flat key = \"value\" lines and "
+                    "[profiles.<name>] tables; "
+                    "install tomli or use Python 3.11+ for full TOML)"
+                )
+            name = header.group(1)
+            if name in seen_profiles:
+                raise ValueError(
+                    f"config line {lineno}: duplicate profile table [profiles.{name}]"
+                )
+            seen_profiles.add(name)
+            profiles = data.setdefault("profiles", {})
+            if not isinstance(profiles, dict):
+                raise ValueError(
+                    f"config line {lineno}: cannot parse {ln!r} "
+                    "('profiles' is already set to a value, not a table)"
+                )
+            current = profiles.setdefault(name, {})
             continue
         match = re.fullmatch(
             r"([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(\"[^\"]*\"|'[^']*')\s*(#.*)?$", stripped
@@ -423,7 +475,8 @@ def _parse_config_fallback(raw: str) -> dict:
         if match is None:
             raise ValueError(
                 f"config line {lineno}: cannot parse {ln!r} "
-                "(the fallback parser only accepts flat key = \"value\" lines; "
+                "(the fallback parser only accepts flat key = \"value\" lines and "
+                "[profiles.<name>] tables; "
                 "install tomli or use Python 3.11+ for full TOML)"
             )
         key, quoted, _comment = match.groups()
@@ -432,7 +485,7 @@ def _parse_config_fallback(raw: str) -> dict:
             # Best effort at basic-string escapes (\" and \\); a plain
             # path needs no unescaping at all.
             value = value.replace('\\"', '"').replace("\\\\", "\\")
-        data[key] = value
+        current[key] = value
     return data
 
 
@@ -445,6 +498,12 @@ def load_config(path: str | Path | None = None, *, explicit: bool = False) -> di
     A present file must parse as TOML, hold only known keys, and give
     ``root`` a non-empty string and ``default_category`` a known
     category — anything else raises ``ValueError`` with the file named.
+    ``[profiles.<name>]`` tables follow the same rules per profile
+    (only ``root`` / ``default_category``, at least one of them set),
+    profile names must be plain identifiers, and ``default_profile``
+    must name a defined profile. The returned dict holds only the keys
+    the file actually set; ``profiles`` maps each name to just the keys
+    that profile set.
     """
     p = Path(path).expanduser() if path is not None else default_config_path()
     if not p.exists():
@@ -492,7 +551,106 @@ def load_config(path: str | Path | None = None, *, explicit: bool = False) -> di
             f"invalid config file {p}: 'default_category' must be one of "
             f"{sorted(CATEGORIES)}, got {category!r}"
         )
-    return {key: data[key] for key in CONFIG_KEYS if key in data}
+    default_profile = data.get("default_profile")
+    if default_profile is not None:
+        try:
+            _validate_profile_name(default_profile)
+        except ValueError as exc:
+            raise ValueError(f"invalid config file {p}: {exc}") from None
+    profiles = data.get("profiles")
+    if profiles is not None:
+        if not isinstance(profiles, dict):
+            raise ValueError(
+                f"invalid config file {p}: 'profiles' must be a table of "
+                "[profiles.<name>] sections"
+            )
+        for name, profile in profiles.items():
+            try:
+                _validate_profile_name(name)
+            except ValueError as exc:
+                raise ValueError(f"invalid config file {p}: {exc}") from None
+            if not isinstance(profile, dict):
+                raise ValueError(
+                    f"invalid config file {p}: profile {name!r} must be a "
+                    "[profiles.<name>] table"
+                )
+            unknown_profile_keys = sorted(set(profile) - set(PROFILE_KEYS))
+            if unknown_profile_keys:
+                raise ValueError(
+                    f"invalid config file {p}: profile {name!r} has unknown keys: "
+                    f"{unknown_profile_keys} (known: {sorted(PROFILE_KEYS)})"
+                )
+            if not profile:
+                raise ValueError(
+                    f"invalid config file {p}: profile {name!r} must set "
+                    "'root' and/or 'default_category'"
+                )
+            profile_root = profile.get("root")
+            if profile_root is not None and (
+                not isinstance(profile_root, str) or not profile_root.strip()
+            ):
+                raise ValueError(
+                    f"invalid config file {p}: profile {name!r}: "
+                    "'root' must be a non-empty string"
+                )
+            profile_category = profile.get("default_category")
+            if profile_category is not None and profile_category not in CATEGORIES:
+                raise ValueError(
+                    f"invalid config file {p}: profile {name!r}: "
+                    f"'default_category' must be one of {sorted(CATEGORIES)}, "
+                    f"got {profile_category!r}"
+                )
+    if default_profile is not None and default_profile not in (profiles or {}):
+        known = sorted(profiles) if profiles else []
+        raise ValueError(
+            f"invalid config file {p}: 'default_profile' names unknown profile "
+            f"{default_profile!r} (known profiles: {known})"
+        )
+    result = {key: data[key] for key in CONFIG_KEYS if key in data}
+    if profiles is not None:
+        result["profiles"] = {
+            name: {key: profile[key] for key in PROFILE_KEYS if key in profile}
+            for name, profile in profiles.items()
+        }
+    return result
+
+
+def resolve_profile(config: dict, profile: str | None = None) -> dict:
+    """Resolve the effective defaults for the selected profile.
+
+    Selection, highest first: the ``profile`` argument (the CLI
+    ``--profile`` flag), then the config's ``default_profile``, then no
+    profile at all — the plain top-level settings, exactly as before
+    profiles existed. A selected profile's ``root`` /
+    ``default_category`` override the top-level values; a key the
+    profile does not set inherits the top-level value. The returned
+    dict always carries ``profile`` (the selected name, or ``None``)
+    plus ``root`` / ``default_category`` when they are effectively set.
+    An invalid name raises ``ValueError``, and so does a name that no
+    profile defines — the error lists the known profiles, so a typo
+    fails loudly instead of silently filing into the wrong inbox.
+    """
+    profiles = config.get("profiles") or {}
+    selected = profile if profile is not None else config.get("default_profile")
+    effective: dict = {"profile": None}
+    for key in PROFILE_KEYS:
+        if key in config:
+            effective[key] = config[key]
+    if selected is None:
+        return effective
+    _validate_profile_name(selected)
+    if selected not in profiles:
+        known = sorted(profiles)
+        detail = (
+            f"known profiles: {known}" if known
+            else "no profiles defined in the config file"
+        )
+        raise ValueError(f"unknown profile: {selected!r} ({detail})")
+    effective["profile"] = selected
+    for key in PROFILE_KEYS:
+        if key in profiles[selected]:
+            effective[key] = profiles[selected][key]
+    return effective
 
 
 class Inbox:
@@ -1683,14 +1841,20 @@ class Inbox:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="musings-inbox", description=__doc__)
     ap.add_argument("--root", default=None,
-                    help="inbox directory (default: from the config file, else ./inbox)")
+                    help="inbox directory (default: from the selected profile or the "
+                         "config file, else ./inbox)")
     ap.add_argument("--config", default=None,
                     help="config file to read (default: ~/.config/musings-inbox/config.toml)")
+    ap.add_argument("--profile", default=None,
+                    help="named inbox profile from the config file ([profiles.<name>]); "
+                         "default: default_profile from the config file, else the "
+                         "top-level settings")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("init")
     p_add = sub.add_parser("add")
     p_add.add_argument("--type", dest="category", default=None, choices=sorted(CATEGORIES),
-                       help="entry category (default: default_category from the config file)")
+                       help="entry category (default: default_category from the "
+                            "selected profile or the config file)")
     p_add_sources = p_add.add_mutually_exclusive_group(required=True)
     p_add_sources.add_argument("--text", dest="texts", action="append", default=None,
                                help="entry text (repeatable: each --text files one entry)")
@@ -1779,20 +1943,24 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("verify")
     args = ap.parse_args(argv)
     try:
-        # Precedence, highest first: CLI flag, config file, built-in
-        # default. A missing default config file is fine (no config);
-        # a missing --config file is an error (the user asked for it).
+        # Precedence, highest first: CLI flag, selected profile
+        # (--profile, else default_profile), config file top level,
+        # built-in default. A missing default config file is fine (no
+        # config); a missing --config file is an error (the user asked
+        # for it), and so is a --profile no profile defines.
         config = load_config(args.config, explicit=args.config is not None)
-        root = args.root or config.get("root") or "inbox"
+        settings = resolve_profile(config, args.profile)
+        root = args.root or settings.get("root") or "inbox"
         inbox = Inbox(root)
         if args.cmd == "init":
             inbox.init()
             print(f"initialized: {inbox.root}")
         elif args.cmd == "add":
-            category = args.category or config.get("default_category")
+            category = args.category or settings.get("default_category")
             if category is None:
                 raise ValueError(
-                    "add needs --type (or set default_category in the config file)"
+                    "add needs --type (or set default_category in the config file "
+                    "or the selected profile)"
                 )
             if args.texts is not None:
                 texts = args.texts
