@@ -998,6 +998,15 @@ def test_readme_names_current_version():
     )
 
 
+def test_roadmap_names_current_version():
+    """Release hygiene: the ROADMAP must name the current release version."""
+    version = _pyproject_version()
+    roadmap = (REPO_ROOT / "ROADMAP.md").read_text(encoding="utf-8")
+    assert f"v{version}" in roadmap, (
+        f"ROADMAP does not mention the current version v{version}"
+    )
+
+
 SAMPLE_INBOX = REPO_ROOT / "examples" / "sample-inbox"
 
 

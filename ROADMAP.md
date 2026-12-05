@@ -1,6 +1,6 @@
 # Roadmap
 
-## Now (0.3.x)
+## Now (0.4.x)
 - CI on every push (pytest on Python 3.10–3.13, a ruff lint job, and a demo smoke test).
 - `list` and `stats` commands for reading an inbox back without grep.
 - `export` to a single Markdown file or JSON for backup and migration.
@@ -28,6 +28,7 @@
 - CI hardening: Python 3.13 in the test matrix and a ruff lint job (`ruff check src tests examples`) with the rule set declared in `pyproject.toml`.
 - Performance benchmark at 10,000-entry scale (`benchmarks/benchmark.py`) with methodology and reference numbers in `docs/performance.md`.
 - Multiple inbox profiles: `[profiles.<name>]` config tables switched with `--profile` (or `default_profile`), each with its own `root` / `default_category`; CLI flags still win.
+- Release v0.4.0 (2026-12-06): consolidates the 0.3.1–0.3.9 batch (list pagination, search `--until`, `doctor --fix`, `archive --category` / `unarchive`, CSV export, English template pack, CI hardening, performance benchmark, multiple inbox profiles) as the first GitHub release since v0.3.0.
 
 ## Later
 - Optional summarization command that compresses older entries (kept out of the dependency-free core).

@@ -5,6 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/), versions follow 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-06
+
+### Added
+- This release consolidates the 0.3.1–0.3.9 batch: nine increments developed and tested one by one since v0.3.0, released on GitHub here for the first time.
+- `list --limit` / `--offset`: page through the filtered, chronological entry list, with a `showing X of Y` footer when paging so a page is never mistaken for the whole inbox.
+- `search --until YYYY-MM-DD`: keep only entries dated on or before that day, pairing with `--since` to form a closed date range; an inverted range raises an error naming the problem.
+- `doctor --fix`: repair what the health check can fix — missing trailing newlines and index rows rebuilt from the category files (hand-written lines and the header kept) — then re-check, with `--dry-run` preview; issues it cannot fix stay in the report.
+- `archive --category` (archive one category only) and `unarchive`: move archived entries back into the live inbox with their original IDs and timestamps kept, validated whole before any write, with `--category` / `--dry-run`.
+- `export --format csv`: header row plus one row per entry (`entry_id,category,timestamp,text`) with standard CSV quoting, for spreadsheets and analysis tools.
+- English template pack `templates/en/`: guided English editions of the four category templates, the index, and a usage README, mirroring `templates/zh/`; the bare headers under `templates/` remain as minimal starters.
+- Performance benchmark (`benchmarks/benchmark.py`) and `docs/performance.md`: a deterministic fictional corpus builds an inbox of any size (default 10,000 entries), proves it valid, then times the core operations with median/min milliseconds and result counts.
+- Multiple inbox profiles: `[profiles.<name>]` config tables switched with `--profile` (or selected by `default_profile`), each with its own `root` / `default_category`; CLI flags still win, and a config with no profiles behaves exactly as before.
+- Release hygiene: a test now requires the ROADMAP to name the current release version, alongside the existing pyproject / package / CHANGELOG / README consistency checks.
+
+### Changed
+- CI now tests Python 3.13 alongside 3.10–3.12, and a dedicated lint job runs `ruff check src tests examples` with the rule set declared explicitly in `pyproject.toml`; existing code was brought in line with the declared rules with no behavior change.
+
 ## [0.3.9] - 2026-12-04
 
 ### Added
