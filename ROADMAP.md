@@ -29,9 +29,9 @@
 - Performance benchmark at 10,000-entry scale (`benchmarks/benchmark.py`) with methodology and reference numbers in `docs/performance.md`.
 - Multiple inbox profiles: `[profiles.<name>]` config tables switched with `--profile` (or `default_profile`), each with its own `root` / `default_category`; CLI flags still win.
 - Release v0.4.0 (2026-12-06): consolidates the 0.3.1–0.3.9 batch (list pagination, search `--until`, `doctor --fix`, `archive --category` / `unarchive`, CSV export, English template pack, CI hardening, performance benchmark, multiple inbox profiles) as the first GitHub release since v0.3.0.
+- Optional summarization script (`scripts/summarize.py`, v0.4.1): compresses older entries into monthly digests under `digests/`, kept out of the dependency-free core.
 
 ## Later
-- Optional summarization command that compresses older entries (kept out of the dependency-free core).
 - Interop notes for more agent runtimes (skill-directory layouts beyond ClawHub-style).
 
 Ideas and bug reports are welcome as issues. The core stays dependency-free:

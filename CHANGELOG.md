@@ -5,6 +5,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/), versions follow 
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-07
+
+### Added
+- Optional summarization script (`scripts/summarize.py`, kept out of the dependency-free core): compresses entries dated before `--before YYYY-MM-DD` (boundary day kept, same convention as `archive --before`) into one digest file per month, `digests/digest-YYYY-MM.md` — per-category counts and date spans, tag frequencies, and one condensed line per entry (first sentence, or the first 120 characters marked with an ellipsis), with entry IDs and timestamps kept so every line traces back to its source. `--category` restricts the digest to one category, `--dry-run` prints the digests without writing anything, and summarizing nothing writes nothing. The digest is deterministic (re-running regenerates byte-identical files), read-only on the live inbox (the five live files are never modified, digests are verified by read-back), and guarded like `archive/` (symlinked `digests/` or digest files refused). Documented in `docs/summarize.md`; 16 new tests.
+
 ## [0.4.0] - 2026-12-06
 
 ### Added
