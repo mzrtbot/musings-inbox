@@ -5,6 +5,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/), versions follow 
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-09
+
+### Added
+- Interop notes (`docs/interop.md`): skill-directory layouts for more agent runtimes — OpenClaw/AndyClaw (ClawHub-style, `~/.openclaw/skills/musings-inbox/SKILL.md`), Claude Code (`.claude/skills/` or `~/.claude/skills/`, with the required YAML frontmatter block), Codex (`~/.codex/skills/` or `.codex/skills/`, same frontmatter), and any other file-capable agent (no install step, just point it at `SKILL.md`). The shipped `SKILL.md` stays plain Markdown without frontmatter; the documented frontmatter is added only to installed copies. The notes also cover sharing one inbox between runtimes (same five files and formats, one writer at a time, `verify`/`doctor` after another runtime writes, never re-initialize an existing inbox) and pinning an install to a release tag. 10 new tests install the skill into each documented layout and verify the protocol survives; the frontmatter block in the doc is parsed by the tests, so the example cannot drift from what is checked.
+
 ## [0.4.1] - 2026-12-07
 
 ### Added
