@@ -118,7 +118,7 @@ track a known release instead of the moving tip, check out the tag
 before copying:
 
 ```bash
-git checkout v0.4.2
+git checkout v0.5.0
 cp SKILL.md ~/.openclaw/skills/musings-inbox/SKILL.md
 ```
 

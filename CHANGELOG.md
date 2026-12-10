@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/), versions follow 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-10
+
+### Added
+- This release consolidates the 0.4.1–0.4.2 batch: two increments developed and tested one by one since v0.4.0, released on GitHub here for the first time.
+- Optional summarization script (`scripts/summarize.py`, v0.4.1, kept out of the dependency-free core): compresses entries dated before `--before YYYY-MM-DD` into one digest file per month, `digests/digest-YYYY-MM.md` — per-category counts and date spans, tag frequencies, and one condensed line per entry (first sentence, or the first 120 characters marked with an ellipsis), with entry IDs and timestamps kept so every line traces back to its source. `--category` restricts the digest to one category, `--dry-run` prints the digests without writing anything, and summarizing nothing writes nothing. The digest is deterministic (re-running regenerates byte-identical files), read-only on the live inbox, and guarded like `archive/`.
+- Interop notes (`docs/interop.md`, v0.4.2): skill-directory layouts for more agent runtimes — OpenClaw/AndyClaw (ClawHub-style), Claude Code (with the required YAML frontmatter block), Codex, and any other file-capable agent (no install step, just point it at `SKILL.md`). The shipped `SKILL.md` stays plain Markdown without frontmatter; the documented frontmatter is added only to installed copies. The notes also cover sharing one inbox between runtimes and pinning an install to a release tag. 11 new tests install the skill into each documented layout and verify the protocol survives; the frontmatter block in the doc is parsed by the tests, so the example cannot drift from what is checked.
+- Release hygiene: a test now requires a minor release's CHANGELOG section to name every patch version it consolidates, so a consolidation can never silently drop an increment.
+
 ## [0.4.2] - 2026-12-09
 
 ### Added

@@ -1,6 +1,6 @@
 # Roadmap
 
-## Now (0.4.x)
+## Now (0.5.x)
 - CI on every push (pytest on Python 3.10–3.13, a ruff lint job, and a demo smoke test).
 - `list` and `stats` commands for reading an inbox back without grep.
 - `export` to a single Markdown file or JSON for backup and migration.
@@ -31,6 +31,7 @@
 - Release v0.4.0 (2026-12-06): consolidates the 0.3.1–0.3.9 batch (list pagination, search `--until`, `doctor --fix`, `archive --category` / `unarchive`, CSV export, English template pack, CI hardening, performance benchmark, multiple inbox profiles) as the first GitHub release since v0.3.0.
 - Optional summarization script (`scripts/summarize.py`, v0.4.1): compresses older entries into monthly digests under `digests/`, kept out of the dependency-free core.
 - Interop notes (`docs/interop.md`, v0.4.2): skill-directory layouts for OpenClaw/AndyClaw (ClawHub-style), Claude Code, and Codex — with the frontmatter block runtimes that require it get, and the rules for sharing one inbox between runtimes.
+- Release v0.5.0 (2026-12-10): consolidates the 0.4.1–0.4.2 batch (optional summarization script, interop notes for more agent runtimes) as the first GitHub release since v0.4.0.
 
 Ideas and bug reports are welcome as issues. The core stays dependency-free:
 anything that needs a network call or a model lives outside it.

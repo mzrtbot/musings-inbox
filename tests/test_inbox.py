@@ -1007,6 +1007,46 @@ def test_roadmap_names_current_version():
     )
 
 
+def _changelog_sections(changelog):
+    """Split the CHANGELOG into (version, body) pairs, newest first."""
+    import re
+
+    parts = re.split(r"^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}$",
+                     changelog, flags=re.M)
+    # parts: [preamble, version, body, version, body, ...]
+    return [(parts[i], parts[i + 1])
+            for i in range(1, len(parts) - 1, 2)]
+
+
+def test_release_section_names_consolidated_versions():
+    """Release hygiene: a minor release must name every patch it consolidates.
+
+    The versions between the current release and the previous x.y.0
+    release are the increments this release folds in; the current
+    section must mention each of them, so none is silently dropped.
+    """
+    version = _pyproject_version()
+    changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    sections = _changelog_sections(changelog)
+    assert sections and sections[0][0] == version, (
+        f"latest CHANGELOG section is not v{version}"
+    )
+    current_body = sections[0][1]
+    patch = int(version.split(".")[2])
+    if patch != 0:
+        return  # patch releases consolidate nothing
+    consolidated = []
+    for other, _body in sections[1:]:
+        if int(other.split(".")[2]) == 0:
+            break  # reached the previous minor release
+        consolidated.append(other)
+    for other in consolidated:
+        assert other in current_body, (
+            f"CHANGELOG section for v{version} does not name "
+            f"consolidated version {other}"
+        )
+
+
 SAMPLE_INBOX = REPO_ROOT / "examples" / "sample-inbox"
 
 
